@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report Item - Lost &amp; Found AI</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div id="nav"></div>
+
+  <main class="container py-4" style="max-width: 760px">
+    <h2 class="mb-1" id="page-title">Report Item</h2>
+    <p class="text-muted" id="page-sub"></p>
+
+    <div class="btn-group mb-3" role="group">
+      <input type="radio" class="btn-check" name="typeToggle" id="t-lost" value="LOST">
+      <label class="btn btn-outline-danger" for="t-lost">I lost it (Lost)</label>
+      <input type="radio" class="btn-check" name="typeToggle" id="t-found" value="FOUND">
+      <label class="btn btn-outline-success" for="t-found">I found it (Found)</label>
+    </div>
+
+    <div id="alert"></div>
+
+    <form id="form" class="card border-0 shadow-sm p-4" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="type" id="type">
+
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label">Item name *</label>
+          <input class="form-control" name="title" maxlength="120" placeholder="e.g. Black leather wallet" required>
+        </div>
+
+        <div class="col-md-6">
+          <label class="form-label">Category</label>
+          <select class="form-select" name="category" id="category"><option value="">-- select --</option></select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Color</label>
+          <input class="form-control" name="color" maxlength="50" placeholder="e.g. Black">
+        </div>
+
+        <div class="col-md-8">
+          <label class="form-label" id="loc-label">Location</label>
+          <input class="form-control" name="location" maxlength="200" placeholder="e.g. Central Library, Pune">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" id="date-label">Date</label>
+          <input type="date" class="form-control" name="eventDate" id="eventDate">
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" name="description" rows="3" maxlength="2000"
+            placeholder="Brand, unique marks, what was inside, etc."></textarea>
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Photo (optional, max 5MB)</label>
+          <input type="file" class="form-control" name="image" id="image" accept="image/png,image/jpeg,image/webp,image/gif">
+          <img id="preview" class="mt-2" alt="Preview">
+          <!-- AI image recognition (free pre-trained MobileNet, runs in the browser) -->
+          <div id="ai-scan" class="mt-2" style="display:none">
+            <div class="small text-muted mb-1"><i class="bi bi-stars text-primary"></i> <span id="ai-status"></span></div>
+            <div id="ai-chips"></div>
+          </div>
+        </div>
+
+        <hr class="my-2">
+
+        <div class="col-md-6">
+          <label class="form-label">Your name *</label>
+          <input class="form-control" name="contactName" maxlength="100" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Phone / Email *</label>
+          <input class="form-control" name="contactInfo" maxlength="150" required>
+          <div class="form-text">This is shown on the item page so people can contact you when there is a match.</div>
+        </div>
+
+        <div class="col-12 d-grid">
+          <button class="btn btn-primary btn-lg" id="submitBtn" type="submit">Submit Report</button>
+        </div>
+      </div>
+    </form>
+
+    <!-- AI matches after submit -->
+    <section id="result" class="mt-4" style="display:none">
+      <h4><i class="bi bi-stars text-primary"></i> AI found these matches</h4>
+      <p class="text-muted small" id="result-note"></p>
+      <div class="row g-3" id="matches"></div>
+      <a href="/items.html" class="btn btn-outline-primary mt-3">Browse all items</a>
+    </section>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    if (!requireLogin()) throw new Error("login required");   // redirecting to the login page
+    const params = new URLSearchParams(location.search);
+    let type = params.get("type") === "FOUND" ? "FOUND" : "LOST";
+    renderLayout(type.toLowerCase());
+
+    // category dropdown
+    const catSel = document.getElementById("category");
+    CATEGORIES.forEach(c => catSel.insertAdjacentHTML("beforeend", `<option>${esc(c)}</option>`));
+
+    function applyType() {
+      document.getElementById("type").value = type;
+      document.getElementById("t-" + type.toLowerCase()).checked = true;
+      const lost = type === "LOST";
+      document.getElementById("page-title").textContent = lost ? "Report a Lost Item" : "Report a Found Item";
+      document.getElementById("page-sub").textContent = lost
+        ? "The more detail you give, the better the AI can find a match."
+        : "You may help someone get their belongings back. Thank you! 🙏";
+      document.getElementById("loc-label").textContent = lost ? "Where did you lose it?" : "Where did you find it?";
+      document.getElementById("date-label").textContent = lost ? "When did you lose it?" : "When did you find it?";
+    }
+    applyType();
+
+    // Pre-fill the logged-in user's name / email
+    function prefillContact() {
+      const me = getUser(), f = document.getElementById("form").elements;
+      if (me) { f["contactName"].value = me.name; f["contactInfo"].value = me.email; }
+    }
+    prefillContact();
+
+    // Draft autosave: what you typed survives an accidental refresh or a failed submit
+    const DRAFT_KEY = "lf_report_draft";
+    const DRAFT_FIELDS = ["title", "category", "color", "location", "eventDate", "description", "contactName", "contactInfo"];
+    function saveDraft() {
+      try {
+        const f = document.getElementById("form").elements, d = {};
+        DRAFT_FIELDS.forEach(k => d[k] = f[k].value);
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+      } catch (_) { /* storage blocked: no draft, everything else still works */ }
+    }
+    function restoreDraft() {
+      try {
+        const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+        if (!d) return;
+        const f = document.getElementById("form").elements;
+        DRAFT_FIELDS.forEach(k => { if (d[k] && f[k]) f[k].value = d[k]; });
+      } catch (_) { }
+    }
+    function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (_) { } }
+    restoreDraft();
+    document.getElementById("form").addEventListener("input", saveDraft);
+    document.getElementById("form").addEventListener("change", saveDraft);
+
+    document.getElementById("eventDate").max = new Date().toISOString().slice(0, 10);
+
+    document.querySelectorAll("input[name=typeToggle]").forEach(r =>
+      r.addEventListener("change", () => { type = r.value; applyType(); }));
+
+    // image preview + size check
+    document.getElementById("image").addEventListener("change", (e) => {
+      const f = e.target.files[0], img = document.getElementById("preview");
+      aiLabels = [];
+      document.getElementById("ai-scan").style.display = "none";
+      if (!f) { img.style.display = "none"; return; }
+      if (f.size > 5 * 1024 * 1024) {
+        showAlert("danger", "The image must be smaller than 5MB.");
+        e.target.value = ""; img.style.display = "none"; return;
+      }
+      img.onload = () => scanImage(img);
+      img.src = URL.createObjectURL(f);
+      img.style.display = "block";
+    });
+
+    /* ---------- AI image recognition (free MobileNet via TensorFlow.js) ---------- */
+    let aiLabels = [];
+    let modelPromise = null;
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src; s.onload = resolve; s.onerror = () => reject(new Error("load failed: " + src));
+        document.head.appendChild(s);
+      });
+    }
+
+    function getModel() {
+      if (!modelPromise) {
+        modelPromise = (async () => {
+          await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js");
+          await loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js");
+          return mobilenet.load({ version: 2, alpha: 1.0 });
+        })();
+        modelPromise.catch(() => { modelPromise = null; });   // allow a retry next time
+      }
+      return modelPromise;
+    }
+
+    function detectDominantColor(img) {
+      try {
+        const c = document.createElement("canvas");
+        c.width = 40; c.height = 40;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, 40, 40);
+        const d = ctx.getImageData(0, 0, 40, 40).data;
+        const counts = {};
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          const max = Math.max(r, g, b) / 255, min = Math.min(r, g, b) / 255;
+          const l = (max + min) / 2, diff = max - min;
+          const s = diff === 0 ? 0 : diff / (1 - Math.abs(2 * l - 1));
+          let name = "Gray";
+          if (l < 0.2) name = "Black";
+          else if (l > 0.87 && s < 0.2) name = "White";
+          else if (s < 0.16) name = l > 0.58 ? "Silver" : "Gray";
+          else {
+            let h = 0;
+            const rn = r / 255, gn = g / 255, bn = b / 255;
+            if (max === rn) h = ((gn - bn) / diff) % 6;
+            else if (max === gn) h = (bn - rn) / diff + 2;
+            else h = (rn - gn) / diff + 4;
+            h = Math.round(h * 60); if (h < 0) h += 360;
+            if (h < 22 || h >= 340) name = l < 0.4 ? "Brown" : "Red";
+            else if (h < 45) name = l < 0.45 ? "Brown" : "Orange";
+            else if (h < 70) name = "Yellow";
+            else if (h < 165) name = "Green";
+            else if (h < 255) name = l < 0.35 ? "Navy" : "Blue";
+            else name = "Purple";
+          }
+          counts[name] = (counts[name] || 0) + 1;
+        }
+        return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+      } catch (_) { return ""; }
+    }
+
+    function guessCategoryFromLabels(labels) {
+      const joined = labels.join(" ");
+      if (/phone|cellular|ipod|smartphone/.test(joined)) return "Phone";
+      if (/wallet|purse|billfold/.test(joined)) return "Wallet";
+      if (/key|padlock|combination/.test(joined)) return "Keys";
+      if (/backpack|bag|handbag|tote|suitcase/.test(joined)) return "Bag";
+      if (/passport|card|envelope|notebook|book/.test(joined)) return /book|notebook/.test(joined) ? "Books" : "Documents / ID";
+      if (/laptop|computer|keyboard|mouse|monitor|headphone|earphone/.test(joined)) return "Laptop / Electronics";
+      if (/watch|ring|necklace|bracelet|sunglass/.test(joined)) return "Jewellery";
+      if (/shirt|jersey|jacket|coat|shoe|sneaker|hat|cap/.test(joined)) return "Clothing";
+      if (/dog|cat|puppy|kitten/.test(joined)) return "Pet";
+      return "";
+    }
+
+    async function scanImage(img) {
+      const box = document.getElementById("ai-scan");
+      const status = document.getElementById("ai-status");
+      const chips = document.getElementById("ai-chips");
+      box.style.display = "block"; chips.innerHTML = "";
+      status.textContent = "AI is scanning the photo (detecting colors & objects)...";
+
+      const detectedColor = detectDominantColor(img);
+      const colorInput = document.querySelector("[name=color]");
+      if (detectedColor && colorInput && !colorInput.value.trim()) {
+        colorInput.value = detectedColor;
+      }
+
+      try {
+        const model = await getModel();
+        const preds = await model.classify(img, 4);
+        const labels = preds.filter(p => p.probability > 0.08)
+          .map(p => p.className.split(",")[0].trim().toLowerCase());
+        aiLabels = [...new Set(labels)];
+
+        const guessedCat = guessCategoryFromLabels(aiLabels);
+        if (guessedCat && !catSel.value) catSel.value = guessedCat;
+
+        if (!aiLabels.length) {
+          status.textContent = detectedColor
+            ? `Detected dominant color: ${detectedColor}. Please enter the item name.`
+            : "The AI couldn't make out anything clear in the photo. Please fill in the details yourself.";
+          return;
+        }
+        status.textContent = (detectedColor ? `Detected color: ${detectedColor}. ` : "")
+          + "AI spotted this in the photo (click a tag to use as item name):";
+        chips.innerHTML = aiLabels.map(l =>
+          `<button type="button" class="btn btn-sm btn-outline-primary rounded-pill me-1 mb-1 ai-chip">${esc(l)}</button>`).join("");
+        chips.querySelectorAll(".ai-chip").forEach(b => b.onclick = () => {
+          const t = document.querySelector("[name=title]");
+          t.value = detectedColor ? `${detectedColor} ${b.textContent}` : b.textContent;
+        });
+      } catch (err) {
+        console.warn("MobileNet scan skipped, using local color AI:", err);
+        status.textContent = detectedColor
+          ? `Local Vision AI detected dominant color: ${detectedColor}. (Object model offline — photo fingerprint will still be saved in the database for matching.)`
+          : "AI object model offline, but your photo and visual fingerprint will still be saved in the database.";
+      }
+    }
+
+    function showAlert(kind, msg) {
+      document.getElementById("alert").innerHTML =
+        `<div class="alert alert-${kind} alert-dismissible fade show">${esc(msg)}
+         <button class="btn-close" data-bs-dismiss="alert"></button></div>`;
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const f = form.elements;
+      if (!f["title"].value.trim() || !f["contactName"].value.trim() || !f["contactInfo"].value.trim()) {
+        showAlert("danger", "Item name, your name and a contact are required.");
+        return;
+      }
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true; btn.textContent = "Submitting...";
+      try {
+        const fd = new FormData(form);
+        // Append the AI labels to the description so matching can use them too
+        if (aiLabels.length) {
+          const base = String(fd.get("description") || "").slice(0, 1900).trim();
+          fd.set("description", (base + "\nAI tags: " + aiLabels.join(", ")).trim());
+        }
+        const data = await api("/items", { method: "POST", body: fd });
+        showAlert("success", "Saved! Your report #" + data.item.id + " has been saved and the AI has checked for matches. ✅");
+        clearDraft();
+        form.reset(); document.getElementById("preview").style.display = "none"; applyType(); prefillContact();
+        aiLabels = []; document.getElementById("ai-scan").style.display = "none";
+
+        const box = document.getElementById("matches");
+        document.getElementById("result").style.display = "block";
+        document.getElementById("result-note").textContent = data.matches.length
+          ? "These items match your report. Click one to see the contact details."
+          : "No match yet. When a new item is reported you can check again from the item page ➜ AI Matches.";
+        box.innerHTML = data.matches.map(m => itemCard(m.item, m)).join("");
+        document.getElementById("result").scrollIntoView({ behavior: "smooth" });
+      } catch (err) {
+        showAlert("danger", err.message);
+        if (!getToken()) setTimeout(() => requireLogin(), 1500);   // session expired -> log in again
+      } finally {
+        btn.disabled = false; btn.textContent = "Submit Report";
+      }
+    });
+  </script>
+</body>
+</html>

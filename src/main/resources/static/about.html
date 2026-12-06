@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About - Lost &amp; Found AI</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="/css/style.css" rel="stylesheet">
+</head>
+<body>
+  <div id="nav"></div>
+
+  <main class="container py-4">
+    <!-- Banner -->
+    <section class="page-banner text-center mb-5" id="banner">
+      <div class="position-relative" style="z-index:2">
+        <div class="hero-eyebrow">A Group Project</div>
+        <h1 class="display-5">About Lost &amp; Found AI</h1>
+        <p class="lead mx-auto mb-0" style="max-width: 700px; color: rgba(255,255,255,.88)">
+          A website that reunites people who lost their belongings with the people who found them,
+          with AI doing the matching for you.
+        </p>
+      </div>
+    </section>
+
+    <!-- What it does -->
+    <section class="mb-5 reveal">
+      <h3 class="section-title text-center mb-4">What it does</h3>
+      <div class="row g-3">
+        <div class="col-md-6 col-lg-3">
+          <div class="feature-card">
+            <div class="step-emoji">🧠</div>
+            <h6>AI Matching</h6>
+            <p class="text-muted small mb-0">Compares name, description, category, color, location and date and gives every match a score from 0 to 100.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="feature-card">
+            <div class="step-emoji">📸</div>
+            <h6>Image Recognition</h6>
+            <p class="text-muted small mb-0">A free pre-trained AI model looks at your photo and suggests what the item is.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="feature-card">
+            <div class="step-emoji">💬</div>
+            <h6>AI Chatbot</h6>
+            <p class="text-muted small mb-0">A built-in assistant answers questions about reporting, searching and claiming items.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="feature-card">
+            <div class="step-emoji">🔐</div>
+            <h6>Accounts</h6>
+            <p class="text-muted small mb-0">Register and log in to submit reports and manage your own items.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tech stack -->
+    <section class="mb-5 reveal">
+      <h3 class="section-title text-center mb-4">Technology stack</h3>
+      <div class="card border-0 shadow-sm mx-auto" style="max-width: 760px; border-radius: 1.1rem; overflow: hidden">
+        <table class="table table-striped tech-table mb-0">
+          <tbody>
+            <tr><td>Frontend</td><td>HTML, CSS, JavaScript</td></tr>
+            <tr><td>UI Design</td><td>Bootstrap 5</td></tr>
+            <tr><td>Backend</td><td>Java + Spring Boot</td></tr>
+            <tr><td>Database</td><td>MySQL</td></tr>
+            <tr><td>AI Matching</td><td>Java-based matching logic</td></tr>
+            <tr><td>Image Recognition</td><td>Free pre-trained AI model (MobileNet)</td></tr>
+            <tr><td>AI Chatbot</td><td>Free chatbot implementation</td></tr>
+            <tr><td>Image Storage</td><td>Local storage</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Team -->
+    <section class="team-section text-center reveal">
+      <div class="position-relative">
+        <div class="team-eyebrow">The people behind Lost &amp; Found AI</div>
+        <h2 class="team-heading mb-4">Meet the Team</h2>
+        <div class="row g-3 justify-content-center team-row" id="team"></div>
+        <div class="team-hint">✨ Psst… click a card for a surprise!</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/fx.js"></script>
+  <script>
+    renderLayout("about");
+    document.getElementById("team").innerHTML = teamCardsHtml();
+    floatEmojis(document.getElementById("banner"), ["🔑", "👜", "📱", "🎒", "🎧", "🪪", "⌚"]);
+    fxInit();
+  </script>
+</body>
+</html>
